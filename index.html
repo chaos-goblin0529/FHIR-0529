@@ -134,7 +134,7 @@
 
     // This requests only this patient's Observation records for the specified LOINC codes, then handles any pages returned.
     function loadObservations(client, patientId) {
-      var codes = ["8302-2", "3141-9", "85354-9", "8480-6", "8462-4", "2085-9", "13457-7"];
+      var codes = ["8302-2", "29463-7", "85354-9", "8480-6", "8462-4", "2085-9", "13457-7"];
       var query = "Observation?patient=" + encodeURIComponent(patientId) + "&code=" + encodeURIComponent(codes.join(","));
       return client.request(query).then(function (bundle) {
         return collectObservationPages(client, bundle);
@@ -193,7 +193,7 @@
       return String(quantity.value) + (unit ? " " + unit : "");
     }
 
-    // This renders the four patient-facing rows; blood pressure comes from a panel's components or separate observations.
+    // This renders the five patient-facing rows; blood pressure comes from a panel's components or separate observations.
     function renderResults(observations, patientId) {
       var onlyPatient = observations.filter(function (observation) {
         var reference = observation.subject && observation.subject.reference;
@@ -203,6 +203,7 @@
       if (!onlyPatient.length) document.getElementById("observations-empty").hidden = false;
 
       var height = latestForCode(onlyPatient, "8302-2");
+      var weight = latestForCode(onlyPatient, "29463-7");
       var hdl = latestForCode(onlyPatient, "2085-9");
       var ldl = latestForCode(onlyPatient, "13457-7");
       var bpPanel = latestForCode(onlyPatient, "85354-9");
@@ -212,6 +213,7 @@
       if (!systolic) systolic = latestForCode(onlyPatient, "8480-6");
       if (!diastolic) diastolic = latestForCode(onlyPatient, "8462-4");
       setResult("height", height && height.valueQuantity, height && observationDate(height));
+      setResult("weight", weight && weight.valueQuantity, weight && observationDate(weight));
       setResult("hdl", hdl && hdl.valueQuantity, hdl && observationDate(hdl));
       setResult("ldl", ldl && ldl.valueQuantity, ldl && observationDate(ldl));
 
