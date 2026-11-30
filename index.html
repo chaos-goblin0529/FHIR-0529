@@ -196,7 +196,7 @@
     function renderResults(observations, patientId) {
       var onlyPatient = observations.filter(function (observation) {
         var reference = observation.subject && observation.subject.reference;
-        return !reference || reference === "Patient/" + patientId || reference.endsWith("/" + patientId);
+        return reference === "Patient/" + patientId || reference.endsWith("/Patient/" + patientId);
       });
       document.getElementById("observations-loading").hidden = true;
       if (!onlyPatient.length) document.getElementById("observations-empty").hidden = false;
