@@ -60,6 +60,7 @@
         <p id="observations-empty" class="message" hidden>The sandbox patient has no matching observations.</p>
         <dl id="results" class="result-list">
           <div class="result-row"><dt class="result-label">Height</dt><dd id="height-value" class="result-value">Loading…</dd><dd id="height-date" class="result-date"></dd></div>
+          <div class="result-row"><dt class="result-label">Body weight</dt><dd id="weight-value" class="result-value">Loading…</dd><dd id="weight-date" class="result-date"></dd></div>
           <div class="result-row"><dt class="result-label">Blood pressure</dt><dd id="bp-value" class="result-value">Loading…</dd><dd id="bp-date" class="result-date"></dd></div>
           <div class="result-row"><dt class="result-label">HDL</dt><dd id="hdl-value" class="result-value">Loading…</dd><dd id="hdl-date" class="result-date"></dd></div>
           <div class="result-row"><dt class="result-label">LDL</dt><dd id="ldl-value" class="result-value">Loading…</dd><dd id="ldl-date" class="result-date"></dd></div>
@@ -133,7 +134,7 @@
 
     // This requests only this patient's Observation records for the specified LOINC codes, then handles any pages returned.
     function loadObservations(client, patientId) {
-      var codes = ["8302-2", "85354-9", "8480-6", "8462-4", "2085-9", "13457-7"];
+      var codes = ["8302-2", "3141-9", "85354-9", "8480-6", "8462-4", "2085-9", "13457-7"];
       var query = "Observation?patient=" + encodeURIComponent(patientId) + "&code=" + encodeURIComponent(codes.join(","));
       return client.request(query).then(function (bundle) {
         return collectObservationPages(client, bundle);
@@ -144,7 +145,7 @@
         var error = document.getElementById("observations-error");
         error.hidden = false;
         error.textContent = "We couldn't load your recent results. Your patient identity is still shown.";
-        ["height-value", "bp-value", "hdl-value", "ldl-value"].forEach(function (id) {
+        ["height-value", "weight-value", "bp-value", "hdl-value", "ldl-value"].forEach(function (id) {
           document.getElementById(id).textContent = "Not recorded";
         });
       });
@@ -196,7 +197,7 @@
     function renderResults(observations, patientId) {
       var onlyPatient = observations.filter(function (observation) {
         var reference = observation.subject && observation.subject.reference;
-        return reference === "Patient/" + patientId || reference.endsWith("/Patient/" + patientId);
+        return reference === "Patient/" + patientId || (typeof reference === "string" && reference.endsWith("/Patient/" + patientId));
       });
       document.getElementById("observations-loading").hidden = true;
       if (!onlyPatient.length) document.getElementById("observations-empty").hidden = false;
