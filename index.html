@@ -64,6 +64,21 @@
         <p id="results-error" class="status error" role="alert" hidden></p>
         <p id="results-empty" class="status" hidden>The sandbox patient has no matching observations.</p>
         <div id="results-list" class="results"></div>
+
+        <section class="result" aria-labelledby="patient-notes-heading">
+          <h3 id="patient-notes-heading">Patient notes</h3>
+          <p id="notes-storage-help" class="muted">Your notes are saved in this browser for this patient and will be available when you sign in again on this same browser.</p>
+          <label for="patient-note-input">Share additional comments or questions</label>
+          <textarea id="patient-note-input" rows="4" maxlength="2000"
+            placeholder="Write your comments or questions here..."
+            style="display:block; width:100%; margin-top:.5rem; padding:.75rem; font:inherit; border:1px solid #aab4c0; border-radius:.5rem;"></textarea>
+          <p><button id="save-patient-note" type="button">Save note</button></p>
+          <p id="notes-status" class="muted" role="status" aria-live="polite"></p>
+          <h3>Previous entries</h3>
+          <div id="patient-notes-list" aria-live="polite">
+            <p class="muted">No saved notes yet.</p>
+          </div>
+        </section>
       </section>
       <p><button id="sign-out" type="button">Sign out</button></p>
     </section>
@@ -86,6 +101,7 @@
     function loadPatientRecord(client) {
       var patientId = client.patient.id;
       if (!patientId) return Promise.reject(new Error("The sign-in did not provide a patient ID."));
+      initializePatientNotes(patientId);
       return client.patient.read().then(function (patient) {
         renderIdentity(patient);
         document.getElementById("record").hidden = false;
@@ -171,6 +187,81 @@
         ["Net weight loss", kilogramsAndPounds(9)],
         ["Date of net weight loss", "December 2, 2026"]
       ]));
+    }
+
+    var patientNotesStorageKey = "";
+
+    // This function loads notes saved for the signed-in patient in this browser.
+    // It uses the authorized patient ID to select a separate localStorage key;
+    // the patient should see their earlier dated entries after signing in again here.
+    function initializePatientNotes(patientId) {
+      patientNotesStorageKey = "patient-notes-" + encodeURIComponent(patientId);
+      renderPatientNotes();
+      document.getElementById("save-patient-note").addEventListener("click", savePatientNote);
+    }
+
+    // This function saves the text the patient entered with today's date in MM/DD/YY format.
+    // It stores the entry in this browser's localStorage, not in FHIR; the patient should
+    // see the saved note appear under Previous entries and after returning on this browser.
+    function savePatientNote() {
+      var input = document.getElementById("patient-note-input");
+      var text = input.value.trim();
+      var status = document.getElementById("notes-status");
+      if (!text) {
+        status.textContent = "Enter a note before saving.";
+        return;
+      }
+      try {
+        var entries = JSON.parse(localStorage.getItem(patientNotesStorageKey) || "[]");
+        entries.push({ text: text, date: formatShortDate(new Date()) });
+        localStorage.setItem(patientNotesStorageKey, JSON.stringify(entries));
+        input.value = "";
+        status.textContent = "Your note was saved in this browser.";
+        renderPatientNotes();
+      } catch (error) {
+        status.textContent = "We couldn't save your note in this browser. Check your browser storage settings.";
+      }
+    }
+
+    // This function displays previously saved notes with their saved dates.
+    // It reads the note text and date from localStorage and inserts them as plain text;
+    // the patient should see their entries in date order without interpreting text as HTML.
+    function renderPatientNotes() {
+      var list = document.getElementById("patient-notes-list");
+      list.textContent = "";
+      try {
+        var entries = JSON.parse(localStorage.getItem(patientNotesStorageKey) || "[]");
+        if (!Array.isArray(entries) || entries.length === 0) {
+          var empty = document.createElement("p");
+          empty.className = "muted";
+          empty.textContent = "No saved notes yet.";
+          list.appendChild(empty);
+          return;
+        }
+        entries.slice().reverse().forEach(function (entry) {
+          var article = document.createElement("article");
+          article.className = "result";
+          var date = document.createElement("p");
+          date.className = "muted";
+          date.textContent = entry.date || "Date not recorded";
+          var note = document.createElement("p");
+          note.textContent = entry.text || "";
+          article.appendChild(date);
+          article.appendChild(note);
+          list.appendChild(article);
+        });
+      } catch (error) {
+        list.textContent = "Saved notes could not be read from this browser.";
+      }
+    }
+
+    // This function formats a date as MM/DD/YY for each patient-entered note.
+    // It reads the browser's local date parts; the patient should see dates such as 12/09/26.
+    function formatShortDate(date) {
+      var month = String(date.getMonth() + 1).padStart(2, "0");
+      var day = String(date.getDate()).padStart(2, "0");
+      var year = String(date.getFullYear()).slice(-2);
+      return month + "/" + day + "/" + year;
     }
 
     // This function returns the newest Observation in a code group.
