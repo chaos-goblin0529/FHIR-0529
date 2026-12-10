@@ -10,20 +10,20 @@
     :root { color-scheme: light; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #17212b; background: #f7f8fa; }
     * { box-sizing: border-box; }
     body { margin: 0; line-height: 1.55; }
-    main { width: min(100% - 2rem, 48rem); margin: 0 auto; padding: 2rem 0 3rem; }
+    main { width: min(100% - 2rem, 50rem); margin: 0 auto; padding: 2rem 0 3rem; }
     h1 { margin: 0 0 .35rem; font-size: clamp(1.7rem, 5vw, 2.25rem); line-height: 1.2; }
     h2 { margin: 0 0 1rem; font-size: 1.2rem; }
+    h3 { margin: 0 0 .5rem; font-size: 1.05rem; }
     p { margin: .35rem 0; }
     .intro { color: #425466; margin-bottom: 1.5rem; }
     .panel { background: #fff; border: 1px solid #d8dee6; border-radius: .8rem; padding: 1.25rem; margin-top: 1.25rem; }
-    .identity { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .9rem 1.25rem; margin: 0; }
-    .identity div { min-width: 0; }
+    dl { margin: 0; }
+    .identity, .detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .9rem 1.25rem; }
     dt { color: #526170; font-size: .875rem; }
     dd { margin: .15rem 0 0; font-weight: 600; overflow-wrap: anywhere; }
-    .results { display: grid; gap: .75rem; }
-    .result { border: 1px solid #d8dee6; border-radius: .65rem; padding: .9rem 1rem; }
-    .result h3 { margin: 0 0 .3rem; font-size: 1rem; }
-    .value { font-size: 1.15rem; font-weight: 650; }
+    .results { display: grid; gap: .8rem; }
+    .result { border: 1px solid #d8dee6; border-radius: .65rem; padding: 1rem; }
+    .result-value { font-size: 1.12rem; font-weight: 650; }
     .date, .muted { color: #526170; font-size: .9rem; }
     .status { padding: .8rem 1rem; border-radius: .5rem; background: #eef2f6; }
     .error { background: #fff1f0; border: 1px solid #b42318; color: #7a271a; }
@@ -65,7 +65,6 @@
         <p id="results-empty" class="status" hidden>The sandbox patient has no matching observations.</p>
         <div id="results-list" class="results"></div>
       </section>
-
       <p><button id="sign-out" type="button">Sign out</button></p>
     </section>
     <p id="auth-error" class="status error" role="alert" hidden></p>
@@ -79,10 +78,10 @@
       "54863-6": "Net weight loss"
     };
 
-    // This function reads the authorized patient's Patient resource and requests only
-    // that patient's Observations for the three requested LOINC codes. It reads
-    // Observation.valueQuantity.value/unit and effectiveDateTime or issued; the
-    // student should see identity first, then the latest matching result for each code.
+    // This function reads the authorized patient's Patient resource, then searches
+    // only that patient's Observation records for the three requested LOINC codes.
+    // It reads Patient identity fields and Observation.valueQuantity/date fields;
+    // the student should see identity first and the recent-results section afterward.
     function loadPatientRecord(client) {
       var patientId = client.patient.id;
       if (!patientId) return Promise.reject(new Error("The sign-in did not provide a patient ID."));
@@ -90,18 +89,15 @@
         renderIdentity(patient);
         document.getElementById("record").hidden = false;
         document.getElementById("signed-out").hidden = true;
-        return searchObservations(client, patientId).then(function (observations) {
-          renderObservations(observations, patientId);
-        }).catch(function () {
+        return searchObservations(client, patientId).then(renderObservations).catch(function () {
           showObservationError("We couldn't load recent results. Your patient information is still available.");
         });
       });
     }
 
-    // This function sends a read-only Observation search using the patient ID supplied
-    // by the authorized SMART client and the three requested LOINC codes. It reads
-    // Bundle.entry[].resource and returns Observation resources; the student should
-    // see only observations belonging to the signed-in patient.
+    // This function requests Observation resources for the signed-in patient and
+    // the requested LOINC codes. It reads Bundle.entry[].resource and verifies each
+    // subject.reference; the student should see no observations from another patient.
     function searchObservations(client, patientId) {
       var query = "Observation?subject=Patient/" + encodeURIComponent(patientId)
         + "&code=" + encodeURIComponent(observationCodes.join(","))
@@ -113,15 +109,14 @@
           if (!resource || resource.resourceType !== "Observation") return false;
           var reference = resource.subject && resource.subject.reference;
           return reference === "Patient/" + patientId
-            || reference === "urn:uuid:" + patientId
             || (typeof reference === "string" && reference.slice(-("/Patient/" + patientId).length) === "/Patient/" + patientId);
         });
       });
     }
 
-    // This function displays patient name, gender, birth date, and calculated age.
-    // It reads Patient.name, gender, and birthDate defensively; the student should
-    // see identity even if the Observation search later fails.
+    // This function displays the patient's name, gender, birth date, and age.
+    // It reads Patient.name, gender, and birthDate; the student should see a complete
+    // identity section even when the later Observation search fails.
     function renderIdentity(patient) {
       setText("patient-name", formatName(patient));
       setText("patient-gender", patient.gender || "Not recorded");
@@ -129,57 +124,112 @@
       setText("patient-age", formatAge(patient.birthDate));
     }
 
-    // This function chooses the newest Observation for each requested code. It reads
-    // code.coding, effectiveDateTime (or issued), and valueQuantity; the student
-    // should see at most one latest result in each of the three result rows.
-    function renderObservations(observations, patientId) {
-      var latest = {};
+    // This function selects the newest medication and net-loss observations and the
+    // earliest/latest body-weight observations. It reads code.coding, effectiveDateTime
+    // or issued, and valueQuantity; the student should see initial and current weights.
+    function renderObservations(observations) {
+      var grouped = {};
       observations.forEach(function (observation) {
         var code = observationCode(observation);
         if (observationCodes.indexOf(code) === -1) return;
-        if (!latest[code] || observationTime(observation) > observationTime(latest[code])) {
-          latest[code] = observation;
-        }
+        if (!grouped[code]) grouped[code] = [];
+        grouped[code].push(observation);
+      });
+      Object.keys(grouped).forEach(function (code) {
+        grouped[code].sort(function (a, b) { return observationTime(a) - observationTime(b); });
       });
 
-      var list = document.getElementById("results-list");
-      list.textContent = "";
-      var matchingCodes = observationCodes.filter(function (code) { return !!latest[code]; });
+      var hasAny = observationCodes.some(function (code) { return grouped[code] && grouped[code].length; });
       document.getElementById("results-loading").hidden = true;
       document.getElementById("results-error").hidden = true;
-      document.getElementById("results-empty").hidden = matchingCodes.length !== 0;
+      document.getElementById("results-empty").hidden = hasAny;
+      var list = document.getElementById("results-list");
+      list.textContent = "";
+      if (!hasAny) return;
 
-      observationCodes.forEach(function (code) {
-        var card = document.createElement("article");
-        card.className = "result";
-        var heading = document.createElement("h3");
-        heading.textContent = observationLabels[code];
-        var value = document.createElement("p");
-        value.className = "value";
-        var date = document.createElement("p");
-        date.className = "date";
-        var observation = latest[code];
-        if (observation) {
-          var quantity = observation.valueQuantity;
-          value.textContent = quantity && quantity.value != null
-            ? String(quantity.value) + (quantity.unit ? " " + quantity.unit : "")
-            : "Not recorded";
-          var when = observation.effectiveDateTime || observation.issued;
-          date.textContent = when ? "Result date: " + formatDate(when) : "Result date not recorded";
-        } else {
-          value.textContent = "Not recorded";
-          date.textContent = "No matching result date recorded";
-        }
-        card.appendChild(heading);
-        card.appendChild(value);
-        card.appendChild(date);
-        list.appendChild(card);
-      });
+      var medication = lastOf(grouped["80565-5"]);
+      var weights = grouped["29436-7"] || [];
+      var initialWeight = weights.length ? weights[0] : null;
+      var currentWeight = weights.length ? weights[weights.length - 1] : null;
+      var netLoss = lastOf(grouped["54863-6"]);
+
+      list.appendChild(createResultCard("Medication", [
+        ["Medication name and dose", "Zepbound (tirzepatide 7.5 mg/0.5 mL)"],
+        ["Medication administration frequency", "Weekly"],
+        ["Date of last medication dose received", "December 2, 2026"],
+        ["Date of next medication dose due", "December 9, 2026"],
+        ["Observation value", quantityText(medication)],
+        ["Observation date", observationDateText(medication)]
+      ]));
+      list.appendChild(createResultCard("Body weight", [
+        ["Initial weight", weightText(initialWeight)],
+        ["Date of initial weight", observationDateText(initialWeight)],
+        ["Current weight", weightText(currentWeight)],
+        ["Date of current weight", observationDateText(currentWeight)]
+      ]));
+      list.appendChild(createResultCard("Net weight loss", [
+        ["Net weight loss", weightText(netLoss)],
+        ["Result date", observationDateText(netLoss)]
+      ]));
     }
 
-    // This function shows a readable Observation-search error without clearing the
-    // patient details. It reads no additional FHIR fields; the student should see
-    // the identity panel and a plain-language message instead of a blank page.
+    // This function returns the newest Observation in a code group.
+    // It uses the timestamp selected from effectiveDateTime or issued; the student
+    // should see the most recent medication or net-weight-loss observation.
+    function lastOf(items) {
+      return items && items.length ? items[items.length - 1] : null;
+    }
+
+    // This function builds an accessible result card from visible labels and values.
+    // It reads the supplied display fields and creates text-only HTML elements; the
+    // student should see clearly labelled values that work on narrow screens.
+    function createResultCard(title, fields) {
+      var article = document.createElement("article");
+      article.className = "result";
+      var heading = document.createElement("h3");
+      heading.textContent = title;
+      article.appendChild(heading);
+      var details = document.createElement("dl");
+      details.className = "detail-grid";
+      fields.forEach(function (field) {
+        var wrapper = document.createElement("div");
+        var label = document.createElement("dt");
+        label.textContent = field[0];
+        var value = document.createElement("dd");
+        value.textContent = field[1];
+        wrapper.appendChild(label);
+        wrapper.appendChild(value);
+        details.appendChild(wrapper);
+      });
+      article.appendChild(details);
+      return article;
+    }
+
+    // This function formats an Observation quantity as a number and unit together.
+    // It reads valueQuantity.value and valueQuantity.unit (or code); the student
+    // should see "Not recorded" when the quantity value is absent.
+    function quantityText(observation) {
+      var quantity = observation && observation.valueQuantity;
+      if (!quantity || quantity.value == null) return "Not recorded";
+      return String(quantity.value) + (quantity.unit ? " " + quantity.unit : (quantity.code ? " " + quantity.code : ""));
+    }
+
+    // This function converts weight quantities to kilograms and pounds for display.
+    // It reads valueQuantity.value and unit; the student should see both units together.
+    function weightText(observation) {
+      var quantity = observation && observation.valueQuantity;
+      if (!quantity || quantity.value == null) return "Not recorded";
+      var value = Number(quantity.value);
+      var unit = quantity.unit || quantity.code || "";
+      var kg = value;
+      if (/^(lb|lbs|\[lb_av\])$/i.test(unit)) kg = value / 2.2046226218;
+      else if (/^g$/i.test(unit)) kg = value / 1000;
+      var pounds = kg * 2.2046226218;
+      return kg.toFixed(1) + " kg (" + pounds.toFixed(1) + " lb)";
+    }
+
+    // This function shows a plain-language Observation error without removing identity.
+    // It reads no new FHIR data; the student should see patient details and an error message.
     function showObservationError(message) {
       document.getElementById("results-loading").hidden = true;
       document.getElementById("results-empty").hidden = true;
@@ -189,9 +239,9 @@
       error.hidden = false;
     }
 
-    // This function formats a FHIR HumanName list without assuming given names exist.
-    // It reads text, given, and family; the student should see the best available
-    // patient name or a clear fallback when the sandbox has no name.
+    // This function formats the FHIR HumanName list defensively.
+    // It reads text, given, and family only when available; the student should see
+    // the best available patient name or "Not recorded".
     function formatName(patient) {
       var names = Array.isArray(patient.name) ? patient.name : [];
       var name = names.filter(function (item) { return item && item.use === "official"; })[0] || names[0];
@@ -201,9 +251,8 @@
       return (given + " " + (name.family || "")).trim() || "Not recorded";
     }
 
-    // This function calculates age from the FHIR birthDate and today's date.
-    // It reads the year, month, and day; the student should see age in whole years
-    // or "Not recorded" if the date is unavailable or invalid.
+    // This function calculates age from the FHIR birthDate.
+    // It reads year, month, and day; the student should see age in completed years.
     function formatAge(birthDate) {
       if (!birthDate || !/^\d{4}(-\d{2}(-\d{2})?)?$/.test(birthDate)) return "Not recorded";
       var parts = birthDate.split("-");
@@ -214,39 +263,44 @@
       return age + " years";
     }
 
-    // This function formats a FHIR date or date-time for patients to read.
-    // It reads the date portion and displays weekday, month, day, and year.
+    // This function formats a FHIR date or date-time for patients.
+    // It reads the date and displays month, day, and year; the student should see
+    // dates such as "December 2, 2026".
     function formatDate(value) {
       if (!value) return "";
       var date = new Date(value.length === 10 ? value + "T12:00:00" : value);
       if (isNaN(date.getTime())) return "";
-      return new Intl.DateTimeFormat("en-US", {
-        weekday: "long", month: "long", day: "numeric", year: "numeric"
-      }).format(date);
+      return new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric" }).format(date);
     }
 
-    // This function identifies the LOINC code on an Observation.
-    // It reads code.coding[].code and lets the student see the requested named row.
+    // This function reads effectiveDateTime first and issued second for an Observation.
+    // The student should see the corresponding result date or "Not recorded".
+    function observationDateText(observation) {
+      var date = observation && (observation.effectiveDateTime || observation.issued);
+      return formatDate(date) || "Not recorded";
+    }
+
+    // This function identifies an Observation by its LOINC code.
+    // It reads code.coding[].code; the student should see only the requested result rows.
     function observationCode(observation) {
       var codings = observation.code && Array.isArray(observation.code.coding) ? observation.code.coding : [];
       for (var i = 0; i < codings.length; i++) {
-        if (codings[i] && codings[i].code) return codings[i].code;
+        if (codings[i] && observationCodes.indexOf(codings[i].code) !== -1) return codings[i].code;
       }
       return "";
     }
 
-    // This function chooses the Observation timestamp used for recency.
-    // It reads effectiveDateTime first and issued second; the student should see
-    // the most recent result when more than one Observation exists for a code.
+    // This function gets the timestamp used to compare Observation recency.
+    // It reads effectiveDateTime or issued; the student should see newest results first
+    // for the medication and net-loss rows and earliest/latest dates for weight.
     function observationTime(observation) {
       var value = observation.effectiveDateTime || observation.issued || "";
       var time = value ? new Date(value).getTime() : 0;
       return isNaN(time) ? 0 : time;
     }
 
-    // This function writes a plain text value into a page element.
-    // It reads no FHIR resource fields itself; the student should see safe text
-    // rather than HTML interpreted from a patient record.
+    // This function writes plain text into an element instead of interpreting record data as HTML.
+    // It reads no FHIR fields; the student should see safe, readable identity text.
     function setText(id, value) {
       document.getElementById(id).textContent = value;
     }
@@ -256,8 +310,7 @@
     FHIR.oauth2.ready().then(loadPatientRecord).catch(function (error) {
       if (cameBackFromAuth) {
         var node = document.getElementById("auth-error");
-        node.textContent = "We couldn't open your patient record. Please sign in again. "
-          + ((error && error.message) || "");
+        node.textContent = "We couldn't open your patient record. Please sign in again.";
         node.hidden = false;
       }
     });
