@@ -80,7 +80,7 @@
     };
 
     // This function reads the authorized patient's Patient resource, then searches
-    // only that patient's Observation records for the three requested LOINC codes.
+    // only that patient's Observation records for the four requested LOINC codes.
     // It reads Patient identity fields and Observation.valueQuantity/date fields;
     // the student should see identity first and the recent-results section afterward.
     function loadPatientRecord(client) {
@@ -162,12 +162,12 @@
         ["Medication dose", "7.5 mg / 0.5 mL"],
         ["Medication administration frequency", "Weekly"],
         ["Date of last medication administration", "December 2, 2026"],
-        ["Date of next medication administration", "December 9, 2026"],
+        ["Date of next medication administration", "December 2, 2026"],
         ["Medication Observation value", quantityText(medication)],
         ["Medication Observation date", observationDateText(medication)]
       ]));
       list.appendChild(createResultCard("Body weight", [
-        ["Initial weight", kilogramsAndPounds(117.8)],
+        ["Initial weight", kilogramsAndPounds(118)],
         ["Date of initial weight", "September 2, 2026"],
         ["Current weight", weightText(currentWeight)],
         ["Date of current weight", observationDateText(currentWeight)]
@@ -236,6 +236,7 @@
       var kg = value;
       if (/^(lb|lbs|\[lb_av\])$/i.test(unit)) kg = value / 2.2046226218;
       else if (/^g$/i.test(unit)) kg = value / 1000;
+      else if (/^mg$/i.test(unit)) kg = value / 1000000;
       return kilogramsAndPounds(kg);
     }
 
