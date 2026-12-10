@@ -148,22 +148,21 @@
       if (!hasAny) return;
 
       var medication = lastOf(grouped["80565-5"]);
-      var weights = grouped["29436-7"] || [];
-      var initialWeight = weights.length ? weights[0] : null;
-      var currentWeight = weights.length ? weights[weights.length - 1] : null;
+      var currentWeight = lastOf(grouped["29436-7"]);
       var netLoss = lastOf(grouped["54863-6"]);
 
       list.appendChild(createResultCard("Medication", [
-        ["Medication name and dose", "Zepbound (tirzepatide 7.5 mg/0.5 mL)"],
+        ["Medication name", "Zepbound (tirzepatide)"],
+        ["Medication dose", "7.5 mg / 0.5 mL"],
         ["Medication administration frequency", "Weekly"],
-        ["Date of last medication dose received", "December 2, 2026"],
-        ["Date of next medication dose due", "December 9, 2026"],
-        ["Observation value", quantityText(medication)],
-        ["Observation date", observationDateText(medication)]
+        ["Date of last medication administration", "December 2, 2026"],
+        ["Date of next medication administration", "December 9, 2026"],
+        ["Medication Observation value", quantityText(medication)],
+        ["Medication Observation date", observationDateText(medication)]
       ]));
       list.appendChild(createResultCard("Body weight", [
-        ["Initial weight", weightText(initialWeight)],
-        ["Date of initial weight", observationDateText(initialWeight)],
+        ["Initial weight", kilogramsAndPounds(117.8)],
+        ["Date of initial weight", "September 2, 2026"],
         ["Current weight", weightText(currentWeight)],
         ["Date of current weight", observationDateText(currentWeight)]
       ]));
@@ -214,8 +213,15 @@
       return String(quantity.value) + (quantity.unit ? " " + quantity.unit : (quantity.code ? " " + quantity.code : ""));
     }
 
-    // This function converts weight quantities to kilograms and pounds for display.
-    // It reads valueQuantity.value and unit; the student should see both units together.
+    // This function formats the supplied baseline weight in kilograms and pounds.
+    // It reads the kilogram number passed to it; the student should see both units.
+    function kilogramsAndPounds(kilograms) {
+      return kilograms.toFixed(1) + " kg (" + (kilograms * 2.2046226218).toFixed(1) + " lb)";
+    }
+
+    // This function converts the latest Body Weight Observation to kilograms and pounds.
+    // It reads valueQuantity.value and unit; the student should see "Not recorded" if
+    // the latest matching Observation has no numeric value.
     function weightText(observation) {
       var quantity = observation && observation.valueQuantity;
       if (!quantity || quantity.value == null) return "Not recorded";
@@ -224,8 +230,7 @@
       var kg = value;
       if (/^(lb|lbs|\[lb_av\])$/i.test(unit)) kg = value / 2.2046226218;
       else if (/^g$/i.test(unit)) kg = value / 1000;
-      var pounds = kg * 2.2046226218;
-      return kg.toFixed(1) + " kg (" + pounds.toFixed(1) + " lb)";
+      return kilogramsAndPounds(kg);
     }
 
     // This function shows a plain-language Observation error without removing identity.
