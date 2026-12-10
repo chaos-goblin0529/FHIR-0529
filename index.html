@@ -147,28 +147,25 @@
       var list = document.getElementById("results-list");
       list.textContent = "";
       var allergy = lastOf(grouped["48765-2"]);
-      var medication = lastOf(grouped["80565-5"]);
       var currentWeight = lastOf(grouped["29436-7"]);
       var netLoss = lastOf(grouped["54863-6"]);
 
       list.appendChild(createResultCard("Allergies", [
-        ["Allergy observation value", quantityText(allergy)],
+        ["Allergy", "Latex"],
         ["Observation date", observationDateText(allergy)]
       ]));
       list.appendChild(createResultCard("Medication", [
-        ["Medication name", "Zepbound (tirzepatide)"],
-        ["Medication dose", "7.5 mg / 0.5 mL"],
+        ["Medication name", "Zepbound (tirzepatide)", "wide"],
         ["Medication administration frequency", "Weekly"],
         ["Date of last medication administration", "December 2, 2026"],
-        ["Date of next medication administration", "December 2, 2026"],
-        ["Medication Observation value", quantityText(medication)],
-        ["Medication Observation date", observationDateText(medication)]
+        ["Medication dose", "7.5 mg / 0.5 mL"],
+        ["Date of next medication administration", "December 2, 2026"]
       ]));
       list.appendChild(createResultCard("Body weight", [
         ["Initial weight", kilogramsAndPounds(118)],
         ["Date of initial weight", "September 2, 2026"],
-        ["Current weight", weightText(currentWeight)],
-        ["Date of current weight", observationDateText(currentWeight)]
+        ["Current weight", kilogramsAndPounds(109)],
+        ["Date of current weight", "December 2, 2026"]
       ]));
       list.appendChild(createResultCard("Net weight loss", [
         ["Net weight loss", weightText(netLoss)],
@@ -196,6 +193,7 @@
       details.className = "detail-grid";
       fields.forEach(function (field) {
         var wrapper = document.createElement("div");
+        if (field[2] === "wide") wrapper.style.gridColumn = "1 / -1";
         var label = document.createElement("dt");
         label.textContent = field[0];
         var value = document.createElement("dd");
