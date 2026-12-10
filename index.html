@@ -146,8 +146,6 @@
       document.getElementById("results-empty").hidden = hasAny;
       var list = document.getElementById("results-list");
       list.textContent = "";
-      if (!hasAny) return;
-
       var allergy = lastOf(grouped["48765-2"]);
       var medication = lastOf(grouped["80565-5"]);
       var currentWeight = lastOf(grouped["29436-7"]);
