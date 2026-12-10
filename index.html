@@ -71,8 +71,9 @@
   </main>
 
   <script>
-    var observationCodes = ["80565-5", "29436-7", "54863-6"];
+    var observationCodes = ["48765-2", "80565-5", "29436-7", "54863-6"];
     var observationLabels = {
+      "48765-2": "Allergies",
       "80565-5": "Medication",
       "29436-7": "Body weight",
       "54863-6": "Net weight loss"
@@ -147,10 +148,15 @@
       list.textContent = "";
       if (!hasAny) return;
 
+      var allergy = lastOf(grouped["48765-2"]);
       var medication = lastOf(grouped["80565-5"]);
       var currentWeight = lastOf(grouped["29436-7"]);
       var netLoss = lastOf(grouped["54863-6"]);
 
+      list.appendChild(createResultCard("Allergies", [
+        ["Allergy observation value", quantityText(allergy)],
+        ["Observation date", observationDateText(allergy)]
+      ]));
       list.appendChild(createResultCard("Medication", [
         ["Medication name", "Zepbound (tirzepatide)"],
         ["Medication dose", "7.5 mg / 0.5 mL"],
