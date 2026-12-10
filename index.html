@@ -152,13 +152,13 @@
 
       list.appendChild(createResultCard("Allergies", [
         ["Allergy", "Latex"],
-        ["Observation date", observationDateText(allergy)]
+        ["Observation date", "September 2, 2026"]
       ]));
       list.appendChild(createResultCard("Medication", [
         ["Medication name", "Zepbound (tirzepatide)", "wide"],
+        ["Medication dose", "7.5 mg / 0.5 mL"],
         ["Medication administration frequency", "Weekly"],
         ["Date of last medication administration", "December 2, 2026"],
-        ["Medication dose", "7.5 mg / 0.5 mL"],
         ["Date of next medication administration", "December 2, 2026"]
       ]));
       list.appendChild(createResultCard("Body weight", [
@@ -168,8 +168,8 @@
         ["Date of current weight", "December 2, 2026"]
       ]));
       list.appendChild(createResultCard("Net weight loss", [
-        ["Net weight loss", weightText(netLoss)],
-        ["Result date", observationDateText(netLoss)]
+        ["Net weight loss", kilogramsAndPounds(9)],
+        ["Date of net weight loss", "December 2, 2026"]
       ]));
     }
 
